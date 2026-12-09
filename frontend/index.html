@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 
@@ -601,6 +600,119 @@
         #installButton[hidden] {
             display: none;
         }
+
+        /* ---------- VEHICLE SPEEDOMETER ---------- */
+
+        .speedometer-card {
+            margin-bottom: 22px;
+            padding: 18px 20px 12px;
+            background: #fffaf0;
+            border: 2px solid #b6cdb1;
+            border-radius: 16px 19px 14px 18px;
+            box-shadow: 3px 4px 0 rgba(80, 65, 45, 0.07);
+            text-align: center;
+        }
+
+        .speedometer-heading {
+            font-family: "Kalam", cursive;
+            font-size: 21px;
+            font-weight: 700;
+            color: #527b60;
+        }
+
+        .speed-value {
+            display: flex;
+            justify-content: center;
+            align-items: baseline;
+            gap: 9px;
+            margin-top: 4px;
+        }
+
+        #speedValue {
+            font-size: clamp(38px, 6vw, 54px);
+            font-weight: 800;
+            color: #347449;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .speed-unit {
+            font-size: 18px;
+            font-weight: 800;
+            color: #718078;
+        }
+
+        .speed-gauge {
+            width: min(100%, 340px);
+            margin: 0 auto;
+        }
+
+        .gauge-svg {
+            display: block;
+            width: 100%;
+            overflow: visible;
+        }
+
+        .gauge-background {
+            fill: none;
+            stroke: #e8e1d2;
+            stroke-width: 13;
+            stroke-linecap: round;
+        }
+
+        .gauge-arc {
+            fill: none;
+            stroke: #82b995;
+            stroke-width: 9;
+            stroke-linecap: round;
+        }
+
+        .gauge-labels {
+            fill: #718078;
+            font-family: "Nunito", sans-serif;
+            font-size: 12px;
+            font-weight: 800;
+            text-anchor: middle;
+        }
+
+        .gauge-needle {
+            stroke: #e88d87;
+            stroke-width: 5;
+            stroke-linecap: round;
+            transition: transform 0.5s ease;
+        }
+
+        .gauge-center {
+            fill: #e88d87;
+            stroke: #fffaf0;
+            stroke-width: 3;
+        }
+
+        .speed-status {
+            margin-top: -4px;
+            color: #718078;
+            font-family: "Kalam", cursive;
+            font-size: 15px;
+        }
+
+        @media (max-width: 650px) {
+            .speedometer-card {
+                margin-bottom: 13px;
+                padding: 12px 12px 9px;
+            }
+
+            .speedometer-heading {
+                font-size: 18px;
+            }
+
+            .speed-gauge {
+                width: min(100%, 290px);
+            }
+
+            .speed-status {
+                font-size: 13px;
+            }
+        }
     </style>
 </head>
 
@@ -696,6 +808,53 @@
                 </div>
 
             </article>
+
+        </section>
+
+        <!-- Vehicle Speedometer -->
+        <section class="speedometer-card">
+
+            <div class="speedometer-heading">
+                Vehicle Speed
+            </div>
+
+            <div class="speed-value">
+                <span id="speedValue">--</span>
+                <span class="speed-unit">km/h</span>
+            </div>
+
+            <div class="speed-gauge">
+
+                <svg viewBox="0 0 300 175" class="gauge-svg">
+
+                    <!-- Gauge background -->
+                    <path d="M 35 145 A 115 115 0 0 1 265 145" class="gauge-background" />
+
+                    <!-- Coloured gauge arc -->
+                    <path d="M 35 145 A 115 115 0 0 1 265 145" class="gauge-arc" />
+
+                    <!-- Speed labels -->
+                    <g class="gauge-labels">
+                        <text x="35" y="165">0</text>
+                        <text x="88" y="65">45</text>
+                        <text x="150" y="35">90</text>
+                        <text x="212" y="65">135</text>
+                        <text x="265" y="165">180</text>
+                    </g>
+
+                    <!-- Needle -->
+                    <line id="speedNeedle" x1="150" y1="145" x2="150" y2="48" class="gauge-needle"
+                        transform="rotate(-90 150 145)" />
+
+                    <circle cx="150" cy="145" r="9" class="gauge-center" />
+
+                </svg>
+
+            </div>
+
+            <div id="speedStatus" class="speed-status">
+                Waiting for GPS speed
+            </div>
 
         </section>
 
@@ -849,6 +1008,51 @@
                     setStatus("GPS Connected", "online");
                 } else {
                     setStatus("GPS Disconnected", "offline");
+                }
+
+                // ---------- UPDATE SPEEDOMETER ----------
+
+                const speedAvailable =
+                    data.speed !== null &&
+                    data.speed !== undefined &&
+                    Number.isFinite(Number(data.speed));
+
+                const speedValue = document.getElementById("speedValue");
+                const speedNeedle = document.getElementById("speedNeedle");
+                const speedStatus = document.getElementById("speedStatus");
+
+                if (online && speedAvailable) {
+
+                    const speed = Math.max(0, Number(data.speed));
+
+                    // Display digital speed
+                    speedValue.textContent = speed.toFixed(1);
+
+                    // Gauge range: 0 to 180 km/h
+                    const maxSpeed = 180;
+                    const displaySpeed = Math.min(speed, maxSpeed);
+
+                    // Convert speed into needle angle (-90 to +90 degrees)
+                    const angle = -90 + (displaySpeed / maxSpeed) * 180;
+
+                    speedNeedle.setAttribute(
+                        "transform",
+                        `rotate(${angle} 150 145)`
+                    );
+
+                    speedStatus.textContent = "Live vehicle speed";
+
+                } else {
+
+                    speedValue.textContent = "--";
+
+                    speedNeedle.setAttribute(
+                        "transform",
+                        "rotate(-90 150 145)"
+                    );
+
+                    speedStatus.textContent = "Waiting for GPS speed";
+
                 }
 
 
