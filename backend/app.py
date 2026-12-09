@@ -6,24 +6,21 @@ from flask import Flask, request, jsonify, send_from_directory
 
 app = Flask(__name__)
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-
-FRONTEND_DIR = os.path.abspath(
-    os.path.join(BASE_DIR, "..", "frontend")
-)
-
 GPS_API_KEY = os.environ.get("GPS_API_KEY", "")
 GPS_TIMEOUT = 15
 
 latest_location = {
     "latitude": None,
     "longitude": None,
+    "speed": None,
+    "course": None,
     "updated_at": None
 }
 
+
 @app.route("/")
 def home():
-    return send_from_directory(FRONTEND_DIR, "index.html")
+    return send_from_directory(".", "index.html")
 
 
 @app.route("/gps", methods=["POST"])
@@ -41,20 +38,34 @@ def receive_gps():
     try:
         lat = float(data["latitude"])
         lon = float(data["longitude"])
+        speed = float(data["speed"])
+        course_value = data.get("course")
+        course = float(course_value) if course_value is not None else None
 
         if not (-90 <= lat <= 90 and -180 <= lon <= 180):
             raise ValueError("Invalid coordinates")
 
+        if not (0 <= speed <= 1000):
+            raise ValueError("Invalid speed")
+
+        if course is not None and not (0 <= course <= 360):
+            raise ValueError("Invalid course")
+
         latest_location["latitude"] = lat
         latest_location["longitude"] = lon
+        latest_location["speed"] = speed
+        latest_location["course"] = course
         latest_location["updated_at"] = int(time.time())
 
-        print(f"GPS received: {lat}, {lon}")
+        print(
+            f"GPS received: {lat}, {lon}, "
+            f"Speed: {speed} km/h, Course: {course}"
+        )
 
         return jsonify({"success": True})
 
     except (KeyError, TypeError, ValueError):
-        return jsonify({"error": "Invalid GPS coordinates"}), 400
+        return jsonify({"error": "Invalid GPS data"}), 400
 
 
 @app.route("/location")
@@ -71,6 +82,8 @@ def get_location():
     return jsonify({
         "latitude": latest_location["latitude"],
         "longitude": latest_location["longitude"],
+        "speed": latest_location["speed"],
+        "course": latest_location["course"],
         "updated_at": updated_at,
         "age_seconds": age_seconds,
         "is_online": is_online
@@ -85,7 +98,7 @@ def health():
 @app.route("/manifest.webmanifest")
 def manifest():
     response = send_from_directory(
-        FRONTEND_DIR,
+        ".",
         "manifest.webmanifest",
         mimetype="application/manifest+json"
     )
@@ -96,7 +109,7 @@ def manifest():
 @app.route("/sw.js")
 def service_worker():
     response = send_from_directory(
-        FRONTEND_DIR,
+        ".",
         "sw.js",
         mimetype="application/javascript"
     )
@@ -107,11 +120,7 @@ def service_worker():
 
 @app.route("/icons/<path:filename>")
 def app_icons(filename):
-    return send_from_directory(
-        os.path.join(FRONTEND_DIR, "icons"),
-        filename
-    )
-
+    return send_from_directory("icons", filename)
 
 
 if __name__ == "__main__":
